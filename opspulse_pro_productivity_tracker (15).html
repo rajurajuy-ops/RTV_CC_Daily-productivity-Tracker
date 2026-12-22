@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpsPulse Pro | Enterprise Productivity & Cycle Count Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .nav-active { background: linear-gradient(90deg, #4f46e5 0%, #6366f1 100%); color: #fff; box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
+        .rtv-excel-grid { border-collapse: collapse; font-family: 'Calibri', 'Arial', sans-serif; border: 1px solid #475569; }
+        .rtv-excel-grid th, .rtv-excel-grid td { border: 1px solid #94a3b8; white-space: nowrap; }
+        .rtv-excel-grid thead th { background-color: #FFFF00; color: #FF0000; font-weight: 700; text-transform: uppercase; }
+        .rtv-excel-grid tbody td { background-color: #FFFFFF; color: #0f172a; font-weight: 500; }
+        .rtv-excel-grid tfoot td { background-color: #FFFF00; color: #000000; font-weight: 800; border-top: 1px solid #475569; }
+        .cc-pivot-grid { border-collapse: collapse; font-family: 'Calibri', 'Arial', sans-serif; border: 1px solid #475569; }
+        .cc-pivot-grid th, .cc-pivot-grid td { border: 1px solid #94a3b8; white-space: nowrap; }
+        .cc-pivot-grid thead th { background-color: #FFF2CC; color: #000000; font-weight: 700; }
+        .cc-pivot-grid tfoot td { background-color: #D9EAD3; color: #000000; font-weight: 800; border-top: 1px solid #475569; }
+        .cc-exec-grid { border-collapse: collapse; width: 100%; font-family: 'Calibri', 'Arial', sans-serif; border: 1px solid #cbd5e1; }
+        .cc-exec-grid th, .cc-exec-grid td { border: 1px solid #e2e8f0; }
+        .cc-exec-banner { background-color: #2F68A3; color: #FFFFFF; font-weight: 700; text-align: left; padding: 6px 10px; font-size: 13px; text-transform: uppercase; }
+        .cc-exec-grid thead th { background-color: #DCE6F1; color: #1E293B; font-weight: 700; }
+        .cc-exec-total-row td { background-color: #E2EFDA; color: #000000; font-weight: 800; }
+        .btn-click-active { background-color: #4f46e5 !important; color: #ffffff !important; border-color: #4338ca !important; box-shadow: 0 2px 8px rgba(79,70,229,0.28); }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Secure Login Gate -->
+    <div id="auth-login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-7 space-y-6">
+            <div class="flex items-center gap-3.5 border-b border-slate-100 pb-4">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-900">OpsPulse Pro Security</h2>
+                    <p class="text-xs text-slate-500">Sign in to access Productivity & Cycle Count Workspace</p>
+                </div>
+            </div>
+            <form onsubmit="handleUserLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Username *</label>
+                    <input id="login-username" type="text" required autocomplete="username" placeholder="Enter username" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+                    <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-600">
+                </div>
+                <div id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+                <button type="submit" class="w-full py-3 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition">
+                    Sign In to Dashboard
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin User Management Modal -->
+    <div id="admin-users-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Admin User Management</h3>
+                <button onclick="closeModal('admin-users-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <form onsubmit="handleAdminCreateUser(event)" class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <input id="reg-fullname" type="text" required placeholder="Full Name *" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+                    <select id="reg-role" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+                        <option value="operator">Operator (View & Export)</option>
+                        <option value="admin">Admin (Full Controls)</option>
+                    </select>
+                    <input id="reg-username" type="text" required placeholder="Username *" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+                    <input id="reg-password" type="password" required minlength="4" placeholder="Password *" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+                </div>
+                <div id="reg-error-msg" class="hidden text-xs font-semibold text-rose-600"></div>
+                <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">+ Create User</button>
+            </form>
+            <div id="admin-users-list" class="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+        </div>
+    </div>
+
+    <!-- Custom Module Modal -->
+    <div id="custom-module-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Add New Module</h3>
+                <button onclick="closeModal('custom-module-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <div class="space-y-3">
+                <input id="cm-name" type="text" placeholder="Module Name (e.g., RTV Productivity Report)" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="cm-metric" type="text" value="Units" placeholder="Metric Label" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                    <input id="cm-target" type="number" min="1" value="1000" placeholder="Dept Target" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button onclick="closeModal('custom-module-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                <button onclick="createCustomModule()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">Create Module</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Module Modal -->
+    <div id="edit-module-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Edit Model / Module</h3>
+                <button onclick="closeModal('edit-module-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <input type="hidden" id="em-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Model Name *</label>
+                    <input id="em-name" type="text" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Metric Label</label>
+                        <input id="em-metric" type="text" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Dept Target</label>
+                        <input id="em-target" type="number" min="1" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs">
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button onclick="closeModal('edit-module-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                <button onclick="saveEditedModule()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-68 bg-slate-900 text-slate-200 flex flex-col transition-transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 shadow-xl">
+            <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white text-sm">OpsPulse Pro</h1>
+                    <p class="text-[11px] text-slate-400">Productivity & Audit Suite</p>
+                </div>
+            </div>
+            <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+                <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-btn nav-active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+                </button>
+                <div class="px-3 pt-4 pb-1 flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                    <span>Modules</span>
+                    <span id="sidebar-module-count" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
+                </div>
+                <div id="sidebar-modules-list" class="space-y-1"></div>
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase text-slate-400">Insights</div>
+                <button onclick="navigateTo('highlights')" id="nav-highlights" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-slate-300 hover:bg-slate-800">
+                    <span>🏆</span> Top Performer & Multi-Working
+                </button>
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase text-slate-400">Archive</div>
+                <button onclick="navigateTo('archive')" id="nav-archive" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-slate-300 hover:bg-slate-800">
+                    <i data-lucide="calendar-range" class="w-4 h-4 text-emerald-400"></i> Monthly & Yearly Archive
+                </button>
+            </nav>
+            <div class="p-4 m-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs space-y-1">
+                <div class="flex justify-between"><span class="text-slate-400">Saved Snapshots</span><span id="sidebar-saved-badge" class="font-bold text-emerald-400">0</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Deleted Archive</span><span id="sidebar-deleted-badge" class="font-bold text-amber-400">0</span></div>
+            </div>
+        </aside>
+
+        <!-- Main Shell -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button onclick="document.getElementById('sidebar').classList.toggle('-translate-x-full')" class="lg:hidden p-2 rounded-xl border border-slate-200">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h2 id="top-header-title" class="text-base sm:text-lg font-extrabold text-slate-900">Executive Productivity Dashboard</h2>
+                        <p id="top-header-subtitle" class="text-xs text-slate-500">Unified operational performance</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span id="header-today-date"></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold">
+                        <span id="header-logged-user">Admin</span>
+                        <span id="header-role-badge" class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px]">ADMIN</span>
+                    </span>
+                    <button onclick="openAdminUsersModal()" class="admin-only-control px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Users</button>
+                    <button onclick="handleUserLogout()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-600 hover:text-white transition">Logout</button>
+                </div>
+            </header>
+
+            <!-- Active Modules Quick-Switcher -->
+            <div class="bg-slate-900 text-white px-4 sm:px-6 py-2 flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-bold text-emerald-400 uppercase text-[10px] tracking-wider">Active Modules:</span>
+                <div id="top-active-modules-bar" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+                <!-- DASHBOARD VIEW -->
+                <section id="view-dashboard" class="space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-base font-extrabold text-slate-900">Active Modules / Models</h3>
+                                    <span id="dash-active-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">2 Active</span>
+                                </div>
+                                <p class="text-xs text-slate-500">Edit model settings, set Department targets, or hide/show models</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="showAllModules()" class="admin-only-control px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Show All Modules</button>
+                                <button onclick="openModal('custom-module-modal')" class="admin-only-control px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">+ Add New Module</button>
+                            </div>
+                        </div>
+                        <div id="dashboard-module-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                    </div>
+                </section>
+
+                <!-- MODULE WORKSPACE VIEW -->
+                <section id="view-module" class="hidden space-y-5">
+                    <!-- Page-Wise Hide/Show Bar -->
+                    <div class="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+                        <span class="text-xs font-extrabold text-slate-800">Page Sections:</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button id="btn-toggle-upload" onclick="toggleSection('sec-upload-mapping', this)" class="btn-click-active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition">Hide/Show Upload & Mapping</button>
+                            <button id="btn-toggle-actor-mapping" onclick="toggleSection('sec-actor-mapping', this)" class="btn-click-active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition">Hide/Show Actor Mapping</button>
+                            <button id="btn-toggle-targets" onclick="toggleSection('sec-action-targets', this)" class="btn-click-active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition">Hide/Show Action Targets</button>
+                            <button id="btn-toggle-summary" onclick="toggleSection('sec-page-summary', this)" class="btn-click-active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 transition">Actor / Pivot Summary</button>
+                            <button onclick="showAllSections()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-indigo-600 underline">Show All</button>
+                        </div>
+                    </div>
+
+                    <!-- 1. UPLOAD & MAPPING SECTION -->
+                    <div id="sec-upload-mapping" class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">1. Excel / CSV Upload</span>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <button onclick="downloadTemplate()" class="font-semibold text-slate-600 hover:text-indigo-600 underline">Template</button>
+                                    <button onclick="clearCurrentModuleData()" class="admin-only-control font-semibold text-rose-600 hover:text-rose-800 underline">Clear Data</button>
+                                </div>
+                            </div>
+                            <label id="module-drop-zone" for="module-excel-input" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50 rounded-2xl p-5 text-center cursor-pointer transition">
+                                <i data-lucide="file-spreadsheet" class="w-7 h-7 text-indigo-600 mb-2"></i>
+                                <p class="text-xs font-bold text-slate-800">Drop Excel/CSV here or click to upload</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">.xlsx, .xls, .xlsm, .ods, .csv</p>
+                                <input id="module-excel-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.csv" class="hidden" onchange="handleFileUpload(event)">
+                            </label>
+                            <!-- Upload Progress Bar -->
+                            <div id="upload-progress-wrap" class="hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1">
+                                <div class="flex justify-between text-xs font-bold text-indigo-900">
+                                    <span id="upload-status-text">Uploading...</span>
+                                    <span id="upload-percent-text">0%</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-indigo-100 overflow-hidden">
+                                    <div id="upload-progress-bar" class="h-full bg-indigo-600 transition-all duration-150" style="width:0%"></div>
+                                </div>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+                                <div class="flex justify-between"><span class="text-slate-500">Loaded File:</span><span id="mod-active-filename" class="font-bold text-slate-800 truncate max-w-[180px]">No file uploaded</span></div>
+                                <div class="flex justify-between items-center"><span class="text-slate-500">Uploaded Data Date:</span><span id="mod-uploaded-dates-badge" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold text-[11px]">No data uploaded</span></div>
+                                <div id="mod-sheet-row" class="hidden flex justify-between items-center pt-1">
+                                    <span class="text-slate-500">Sheet:</span>
+                                    <select id="mod-sheet-select" onchange="switchSheet()" class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold"></select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
+                                <div><label class="block text-[10px] font-bold uppercase text-slate-400">Actor Col</label><select id="map-user" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                                <div><label class="block text-[10px] font-bold uppercase text-slate-400">Date Col</label><select id="map-date" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                                <div><label class="block text-[10px] font-bold uppercase text-slate-400">Action Col</label><select id="map-action" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                                <div><label id="lbl-map-q1" class="block text-[10px] font-bold uppercase text-slate-400">Qty / Picked Col</label><select id="map-q1" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                                <div><label id="lbl-map-q2" class="block text-[10px] font-bold uppercase text-slate-400">Packing / CC(A)</label><select id="map-q2" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                                <div><label class="block text-[10px] font-bold uppercase text-slate-400">Target / Delta</label><select id="map-target" onchange="applyMapping()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"></select></div>
+                            </div>
+                        </div>
+
+                        <div id="sec-actor-mapping" class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between space-y-4">
+                            <div class="space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700">2. Actor / User Mapping Filter</span>
+                                    <div class="flex gap-1.5">
+                                        <button onclick="setAllUsersMapped(true)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100">Select All</button>
+                                        <button onclick="setAllUsersMapped(false)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100">Uncheck All</button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <input id="add-raw-user" type="text" onkeydown="if(event.key==='Enter') addUserMapping()" placeholder="Excel Actor Name *" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                                    <input id="add-alias-user" type="text" onkeydown="if(event.key==='Enter') addUserMapping()" placeholder="Display Name (Optional)" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                                    <button onclick="addUserMapping()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shrink-0">+ Add User</button>
+                                </div>
+                                <div id="user-mapping-grid" class="max-h-48 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+                            </div>
+                            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="font-semibold text-slate-600">Date:</span>
+                                    <select id="mod-date-filter" onchange="syncDateFilter(this.value)" class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"><option value="ALL">All Dates</option></select>
+                                    <div class="flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-200 px-2.5 py-1 rounded-xl">
+                                        <span class="text-[11px] font-bold text-indigo-800">Dept Target:</span>
+                                        <input id="mod-inline-dept-target" type="number" min="1"
+                                            onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineDeptTarget(); }"
+                                            class="w-20 rounded-lg border border-indigo-200 bg-white px-2 py-0.5 text-xs font-extrabold text-slate-900 text-right focus:outline-none focus:border-indigo-500">
+                                        <button type="button" onclick="saveInlineDeptTarget()" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95 transition">Save</button>
+                                    </div>
+                                </div>
+                                <button onclick="saveDailySnapshot()" class="admin-only-control px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white transition">Save Daily Report</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. DEPARTMENT-WISE ACTION TARGETS -->
+                    <div id="sec-action-targets" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-slate-900">Department-Wise Action Targets</h3>
+                                <p class="text-[11px] text-slate-500">Set target per Department & Action for accurate Target Achievement %</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="dept-target-filter" onchange="renderActionTargetsTable()" class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold">
+                                    <option value="ALL">All Departments</option>
+                                    <option value="Cycle Count">Cycle Count</option>
+                                    <option value="Forward">Forward</option>
+                                    <option value="Inward">Inward</option>
+                                    <option value="inward - Return">inward - Return</option>
+                                    <option value="Refinishing">Refinishing</option>
+                                    <option value="RTV">RTV</option>
+                                </select>
+                                <button onclick="saveAllActionTargets()" class="admin-only-control px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white">Save Targets</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-72 border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr style="background-color:#FFFF00; color:#000;" class="font-extrabold border-b border-slate-300 sticky top-0">
+                                        <th class="py-2 px-4 border-r border-slate-300">Department</th>
+                                        <th class="py-2 px-4 border-r border-slate-300">Action</th>
+                                        <th class="py-2 px-4 text-right">Target</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dept-action-targets-body" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 3. DATA SUMMARY KPIs & PIVOT TABLE SECTION -->
+                    <div id="sec-page-summary" class="space-y-4">
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-500">Active Actors</div><div id="kpi-actors" class="text-2xl font-extrabold text-slate-900">0</div></div>
+                            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-500">Total Output</div><div id="kpi-total" class="text-2xl font-extrabold text-indigo-600">0</div></div>
+                            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-500">Target Achievement</div><div id="kpi-pct" class="text-2xl font-extrabold text-emerald-600">0%</div></div>
+                            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-500">Top Performer</div><div id="kpi-top" class="text-lg font-extrabold text-slate-900 truncate">-</div></div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+                            <!-- Pivot Toolbar with Inline Filters -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">Actor / Pivot Summary</span>
+                                    <select id="pivot-date-filter" onchange="syncDateFilter(this.value)" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold"><option value="ALL">All Dates</option></select>
+                                    <input id="pivot-search-actor" type="text" oninput="renderActiveModuleView()" placeholder="Filter actor..." class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs w-32">
+                                    <select id="pivot-filter-action" onchange="renderActiveModuleView()" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold"><option value="ALL">All Actions</option></select>
+                                    <select id="pivot-sort-by" onchange="renderActiveModuleView()" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold">
+                                        <option value="total-desc">Total: High to Low</option>
+                                        <option value="total-asc">Total: Low to High</option>
+                                        <option value="actor-asc">Actor: A to Z</option>
+                                        <option value="actor-desc">Actor: Z to A</option>
+                                    </select>
+                                    <button onclick="resetPivotFilters()" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">Reset</button>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button onclick="copySummaryTable()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#16324F] text-white">Copy Summary Table</button>
+                                    <button onclick="copyPivotAsImage()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white">Copy as Image (PNG)</button>
+                                    <button onclick="exportModuleExcel()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">Export Excel</button>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic Pivot Container (Auto-adjustable width, thin 1px borders) -->
+                            <div class="overflow-x-auto text-center">
+                                <div id="rtv-pivot-wrap" class="inline-block w-fit max-w-full border border-slate-500 bg-white text-left">
+                                    <div id="rtv-banner-title" style="background-color:#16324F;" class="text-white text-center font-bold text-base py-1.5 px-4 border-b border-slate-500">RTV Productivity Report</div>
+                                    <div id="rtv-banner-meta" class="bg-white text-center font-bold italic text-xs py-1 px-4 border-b border-slate-500" style="color:#FF0000;">Selected actor totals | No. of users: 0 | Date: All Dates</div>
+                                    <table class="rtv-excel-grid text-xs sm:text-[13px]">
+                                        <thead id="rtv-pivot-head"></thead>
+                                        <tbody id="rtv-pivot-body"></tbody>
+                                        <tfoot id="rtv-pivot-foot"></tfoot>
+                                    </table>
+                                </div>
+
+                                <div id="cc-pivot-wrap" class="hidden inline-block w-fit max-w-full border border-slate-500 bg-white text-left">
+                                    <div id="cc-banner-title" style="background-color:#D9D9D9;" class="text-black text-center font-extrabold text-base py-1.5 px-4 border-b border-slate-500">Cycle Count Audit Report</div>
+                                    <div id="cc-banner-meta" style="background-color:#FCE4D6; color:#595959;" class="text-center font-bold italic text-xs py-1 px-4 border-b border-slate-500">Data Date: All Dates | Records: 0</div>
+                                    <table class="cc-pivot-grid text-xs sm:text-[13px]">
+                                        <thead><tr><th class="py-1.5 px-3">Actor</th><th class="py-1.5 px-3">Bin Quantity(B)</th><th class="py-1.5 px-3">CC_Quantity(A)</th><th class="py-1.5 px-3">Count of Bin ID</th><th class="py-1.5 px-3">Delta</th></tr></thead>
+                                        <tbody id="cc-pivot-body"></tbody>
+                                        <tfoot id="cc-pivot-foot"></tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cycle Count Executive Summary Tables -->
+                        <div id="cc-exec-section" class="hidden bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-5 overflow-x-auto">
+                            <table class="cc-exec-grid text-xs min-w-[700px]">
+                                <thead>
+                                    <tr><th colspan="9" class="cc-exec-banner">OVERALL TOTAL</th></tr>
+                                    <tr><th class="py-2 px-2">Date</th><th class="py-2 px-2">No. of Bins</th><th class="py-2 px-2">Bin Qty.</th><th class="py-2 px-2">Audited Qty.</th><th class="py-2 px-2">Variance (Bin)</th><th class="py-2 px-2">Variance (Qty.)</th><th class="py-2 px-2">Accuracy (Bin)</th><th class="py-2 px-2">Accuracy (Qty.)</th><th class="py-2 px-2">Remarks</th></tr>
+                                </thead>
+                                <tbody id="cc-exec-overall-body"></tbody>
+                            </table>
+                            <table class="cc-exec-grid text-xs min-w-[700px]">
+                                <thead>
+                                    <tr><th colspan="9" class="cc-exec-banner">DATE-WISE SUMMARY</th></tr>
+                                    <tr><th class="py-2 px-2">Date</th><th class="py-2 px-2">No. of Bins</th><th class="py-2 px-2">Bin Qty.</th><th class="py-2 px-2">Audited Qty.</th><th class="py-2 px-2">Variance (Bin)</th><th class="py-2 px-2">Variance (Qty.)</th><th class="py-2 px-2">Accuracy (Bin)</th><th class="py-2 px-2">Accuracy (Qty.)</th><th class="py-2 px-2">Remarks</th></tr>
+                                </thead>
+                                <tbody id="cc-exec-datewise-body"></tbody>
+                            </table>
+                            <table class="cc-exec-grid text-xs min-w-[700px]">
+                                <thead>
+                                    <tr><th colspan="9" class="cc-exec-banner">QUARTERLY SUMMARY — CALENDAR QUARTERS</th></tr>
+                                    <tr><th class="py-2 px-2">Quarter</th><th class="py-2 px-2">No. of Bins</th><th class="py-2 px-2">Bin Qty.</th><th class="py-2 px-2">Audited Qty.</th><th class="py-2 px-2">Variance (Bin)</th><th class="py-2 px-2">Variance (Qty.)</th><th class="py-2 px-2">Accuracy (Bin)</th><th class="py-2 px-2">Accuracy (Qty.)</th><th class="py-2 px-2">Remarks</th></tr>
+                                </thead>
+                                <tbody id="cc-exec-quarterly-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ARCHIVE VIEW -->
+                <section id="view-archive" class="hidden space-y-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-sm font-extrabold text-slate-900">Saved Daily Snapshots</h3>
+                            <button onclick="exportArchiveExcel()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Export Archive Excel</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]"><th class="py-2 px-3">Date</th><th class="py-2 px-3">Module</th><th class="py-2 px-3">Actor</th><th class="py-2 px-3 text-right">Output</th><th class="py-2 px-3 text-right">Action</th></tr></thead>
+                                <tbody id="archive-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TOP PERFORMER & MULTI-WORKING VIEW -->
+                <section id="view-highlights" class="hidden space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-900">Performance Highlights</h3>
+                            <p class="text-xs text-slate-500">View ranked top performers and actors handling multiple actions across modules</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="highlights-module-filter" onchange="renderHighlightsView()" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold">
+                                <option value="ALL">All Active Modules</option>
+                            </select>
+                            <button onclick="renderHighlightsView()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Top Performer List -->
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                                <h4 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">🏆 Top Performer of the Day</h4>
+                                <div class="flex items-center gap-2">
+                                    <span id="highlights-top-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0 Models</span>
+                                    <button onclick="copyHighlightsAsImage('top')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">Copy as Image (PNG)</button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                        <tr>
+                                            <th class="py-2 px-3">Department</th>
+                                            <th class="py-2 px-3">Top Performer</th>
+                                            <th class="py-2 px-3 text-right">Output</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="highlights-top-body" class="divide-y divide-slate-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Multi-Working List -->
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                                <h4 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">🔄 Multi-Working</h4>
+                                <div class="flex items-center gap-2">
+                                    <span id="highlights-multi-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">0 Actors</span>
+                                    <button onclick="copyHighlightsAsImage('multi')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">Copy as Image (PNG)</button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                        <tr>
+                                            <th class="py-2 px-3">Actor</th>
+                                            <th class="py-2 px-3">Module(s)</th>
+                                            <th class="py-2 px-3">Actions / Stages</th>
+                                            <th class="py-2 px-3 text-right">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="highlights-multi-body" class="divide-y divide-slate-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'opspulse_clean_v5';
+        const AUTH_USERS_KEY = 'opspulse_auth_users_v1';
+        const AUTH_SESSION_KEY = 'opspulse_auth_session_v1';
+
+        const DEFAULT_DEPT_ACTIONS = [
+            { dept: 'Cycle Count', action: 'Cycle Count', target: 500 },
+            { dept: 'Cycle Count', action: 'Lost During Cycle Count', target: 50 },
+            { dept: 'Forward', action: 'Handover', target: 1000 },
+            { dept: 'Forward', action: 'Manifest', target: 1000 },
+            { dept: 'Forward', action: 'Packed', target: 1000 },
+            { dept: 'Forward', action: 'Picked', target: 1000 },
+            { dept: 'Forward', action: 'Pigeonhole Picked', target: 1000 },
+            { dept: 'Forward', action: 'Pigeonholed', target: 1000 },
+            { dept: 'Forward', action: 'Sorted', target: 1000 },
+            { dept: 'Inward', action: 'Bin Change', target: 800 },
+            { dept: 'Inward', action: 'Grn', target: 800 },
+            { dept: 'Inward', action: 'Live', target: 800 },
+            { dept: 'inward - Return', action: 'Return', target: 500 },
+            { dept: 'Refinishing', action: 'Reprint Item Sticker', target: 500 },
+            { dept: 'RTV', action: 'Packing', target: 1000 },
+            { dept: 'RTV', action: 'Picked', target: 1000 }
+        ];
+
+        const DEFAULT_MODULES = [
+            { id: 'rtv-picking', name: 'RTV Productivity Report', metric: 'Units', defaultTarget: 1000, actionTargets: {}, active: true },
+            { id: 'sku-ean-audit', name: 'Cycle Count Audit Report', metric: 'Bins', defaultTarget: 500, actionTargets: {}, active: true }
+        ];
+
+        let currentAuthSession = null;
+        let activeWorkbooks = {};
+        let appState = { activeView: 'dashboard', modules: [], moduleData: {}, dailyArchive: [], deletedArchive: [] };
+        let lastHighlightsTopSnapshot = { title: '🏆 Top Performer of the Day', meta: '', headers: [], rows: [] };
+        let lastHighlightsMultiSnapshot = { title: '🔄 Multi-Working', meta: '', headers: [], rows: [] };
+        function isAdmin() { return currentAuthSession && currentAuthSession.role === 'admin'; }
+        function isCCModule(mod) { return mod && (mod.id === 'sku-ean-audit' || /cycle\s*count/i.test(mod.name)); }
+        function openModal(id) { const m = document.getElementById(id); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } }
+        function closeModal(id) { const m = document.getElementById(id); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+        function toggleSection(id, btn) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const isHidden = el.classList.toggle('hidden');
+            if (btn) btn.classList.toggle('btn-click-active', !isHidden);
+        }
+        function showAllSections() {
+            ['sec-upload-mapping', 'sec-actor-mapping', 'sec-action-targets', 'sec-page-summary'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('hidden');
+            });
+            ['btn-toggle-upload', 'btn-toggle-actor-mapping', 'btn-toggle-targets', 'btn-toggle-summary'].forEach(id => {
+                const b = document.getElementById(id);
+                if (b) b.classList.add('btn-click-active');
+            });
+        }
+        function saveInlineDeptTarget() {
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            const inp = document.getElementById('mod-inline-dept-target');
+            if (!mod || !inp) return;
+            updateModuleTargetQty(mod.id, inp.value);
+            renderActiveModuleView();
+        }
+
+        function getUsers() {
+            try {
+                const raw = localStorage.getItem(AUTH_USERS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length) return parsed;
+                }
+            } catch (e) {}
+            const defaults = [{ username: 'admin', password: 'ops123', fullName: 'Operations Admin', role: 'admin' }];
+            localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(defaults));
+            return defaults;
+        }
+
+        function handleUserLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim();
+            const p = document.getElementById('login-password').value;
+            const err = document.getElementById('login-error-msg');
+            const found = getUsers().find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+            if (!found) {
+                err.textContent = 'Invalid username or password.';
+                err.classList.remove('hidden');
+                return;
+            }
+            err.classList.add('hidden');
+            currentAuthSession = { username: found.username, fullName: found.fullName || found.username, role: found.role || 'operator' };
+            sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentAuthSession));
+            unlockApp();
+            showToast(`Signed in as ${currentAuthSession.fullName}`, 'success');
+        }
+
+        function unlockApp() {
+            document.getElementById('auth-login-screen').classList.add('hidden');
+            document.getElementById('header-logged-user').textContent = currentAuthSession.fullName;
+            document.getElementById('header-role-badge').textContent = isAdmin() ? 'ADMIN' : 'OPERATOR';
+            document.querySelectorAll('.admin-only-control').forEach(el => el.classList.toggle('hidden', !isAdmin()));
+            renderSidebar();
+            navigateTo(appState.activeView || 'dashboard');
+        }
+
+        function handleUserLogout() {
+            sessionStorage.removeItem(AUTH_SESSION_KEY);
+            currentAuthSession = null;
+            document.getElementById('auth-login-screen').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+        }
+
+        function openAdminUsersModal() {
+            if (!isAdmin()) return;
+            renderAdminUsersList();
+            openModal('admin-users-modal');
+        }
+
+        function handleAdminCreateUser(e) {
+            e.preventDefault();
+            if (!isAdmin()) return;
+            const fullName = document.getElementById('reg-fullname').value.trim();
+            const role = document.getElementById('reg-role').value;
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const err = document.getElementById('reg-error-msg');
+            const users = getUsers();
+            if (users.some(x => x.username.toLowerCase() === username.toLowerCase())) {
+                err.textContent = 'Username already exists.';
+                err.classList.remove('hidden');
+                return;
+            }
+            err.classList.add('hidden');
+            users.push({ fullName, role, username, password });
+            localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+            document.getElementById('reg-fullname').value = '';
+            document.getElementById('reg-username').value = '';
+            document.getElementById('reg-password').value = '';
+            renderAdminUsersList();
+            showToast(`Created user "${username}"`, 'success');
+        }
+
+        function renderAdminUsersList() {
+            const list = document.getElementById('admin-users-list');
+            if (!list) return;
+            list.innerHTML = getUsers().map(u => `
+                <div class="px-3 py-2 flex items-center justify-between text-xs">
+                    <div><b>${esc(u.fullName)}</b> <span class="text-slate-500">(@${esc(u.username)})</span> <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold uppercase">${esc(u.role)}</span></div>
+                    ${u.username.toLowerCase() === 'admin' ? '<span class="text-slate-400 text-[10px]">Primary</span>' : `<button onclick="deleteAuthUser('${escAttr(u.username)}')" class="text-rose-600 font-bold">Remove</button>`}
+                </div>
+            `).join('');
+        }
+
+        function deleteAuthUser(uname) {
+            const users = getUsers().filter(u => u.username.toLowerCase() !== uname.toLowerCase());
+            localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+            renderAdminUsersList();
+        }
+
+        function initEmptyModule(modId) {
+            appState.moduleData[modId] = {
+                fileName: 'No file uploaded',
+                uploadedDate: '',
+                sheetNames: [],
+                activeSheet: '',
+                headers: [],
+                rawRows: [],
+                colMap: { user: '', date: '__NONE__', action: '__NONE__', q1: '__NONE__', q2: '__NONE__', target: '__NONE__' },
+                userMappings: {}
+            };
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const p = JSON.parse(raw);
+                    appState.modules = Array.isArray(p.modules) && p.modules.length ? p.modules.map(m => ({ ...m, active: m.active !== false })) : [...DEFAULT_MODULES];
+                    appState.moduleData = p.moduleData || {};
+                    appState.dailyArchive = Array.isArray(p.dailyArchive) ? p.dailyArchive : [];
+                    appState.deletedArchive = Array.isArray(p.deletedArchive) ? p.deletedArchive : [];
+                } else {
+                    appState.modules = [...DEFAULT_MODULES];
+                }
+            } catch (e) {
+                appState.modules = [...DEFAULT_MODULES];
+            }
+            appState.modules.forEach(m => { if (!appState.moduleData[m.id]) initEmptyModule(m.id); });
+            updateBadges();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.warn('Storage limit reached:', e);
+            }
+            updateBadges();
+        }
+
+        function updateBadges() {
+            const sb = document.getElementById('sidebar-saved-badge');
+            const db = document.getElementById('sidebar-deleted-badge');
+            if (sb) sb.textContent = appState.dailyArchive.length;
+            if (db) db.textContent = appState.deletedArchive.length;
+        }
+
+        function renderSidebar() {
+            const activeMods = appState.modules.filter(m => m.active !== false);
+            document.getElementById('sidebar-module-count').textContent = activeMods.length;
+            document.getElementById('sidebar-modules-list').innerHTML = activeMods.map(m => `
+                <button onclick="navigateTo('${m.id}')" id="nav-${m.id}" class="nav-btn ${appState.activeView === m.id ? 'nav-active' : 'text-slate-300 hover:bg-slate-800'} w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">${esc(m.name)}</span>
+                </button>
+            `).join('');
+            document.getElementById('top-active-modules-bar').innerHTML = activeMods.map(m => `
+                <button onclick="navigateTo('${m.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${appState.activeView === m.id ? 'bg-indigo-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}">${esc(m.name)}</button>
+            `).join('');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function navigateTo(viewId) {
+            appState.activeView = viewId;
+            document.getElementById('view-dashboard').classList.toggle('hidden', viewId !== 'dashboard');
+            document.getElementById('view-archive').classList.toggle('hidden', viewId !== 'archive');
+            const hlView = document.getElementById('view-highlights');
+            if (hlView) hlView.classList.toggle('hidden', viewId !== 'highlights');
+            const isMod = viewId !== 'dashboard' && viewId !== 'archive' && viewId !== 'highlights';
+            document.getElementById('view-module').classList.toggle('hidden', !isMod);
+            if (viewId === 'dashboard') {
+                document.getElementById('top-header-title').textContent = 'Executive Productivity Dashboard';
+                renderDashboard();
+            } else if (viewId === 'archive') {
+                document.getElementById('top-header-title').textContent = 'Monthly & Yearly Archive';
+                renderArchive();
+            } else if (viewId === 'highlights') {
+                document.getElementById('top-header-title').textContent = '🏆 Top Performer & 🔄 Multi-Working';
+                renderHighlightsView();
+            } else {
+                const mod = appState.modules.find(m => m.id === viewId);
+                if (mod) {
+                    document.getElementById('top-header-title').textContent = mod.name;
+                    setupModuleWorkspace(mod);
+                }
+            }
+            renderSidebar();
+        }
+
+        function renderDashboard() {
+            const activeMods = appState.modules.filter(m => m.active !== false);
+            document.getElementById('dash-active-badge').textContent = `${activeMods.length} Active`;
+            document.getElementById('dashboard-module-cards').innerHTML = appState.modules.map(m => {
+                const isActive = m.active !== false;
+                const rows = getFilteredRows(m.id, 'ALL');
+                const tot = rows.reduce((s, r) => s + r.qty, 0);
+                return `
+                    <div onclick="navigateTo('${m.id}')" class="rounded-2xl border ${isActive ? 'border-slate-200 bg-white hover:border-indigo-400' : 'border-slate-200/70 bg-slate-50 opacity-75'} p-4 cursor-pointer flex flex-col justify-between transition">
+                        <div>
+                            <div class="flex items-center justify-between gap-1 mb-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${isActive ? 'ACTIVE' : 'HIDDEN'}</span>
+                                ${isAdmin() ? `
+                                <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                                    <button onclick="openEditModuleModal('${m.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Edit</button>
+                                    <button onclick="toggleModuleActive('${m.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">${isActive ? 'Hide' : 'Show'}</button>
+                                    <button onclick="deleteModule('${m.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-50 text-rose-600 hover:bg-rose-100">Del</button>
+                                </div>` : ''}
+                            </div>
+                            <h4 class="text-sm font-extrabold text-slate-900 mb-1.5">${esc(m.name)}</h4>
+                            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 text-xs text-slate-600">
+                                <span>Dept Target:</span>
+                                <input type="number" min="1" value="${Number(m.defaultTarget) || 1000}" ${isAdmin() ? '' : 'disabled'}
+                                    onchange="updateModuleTargetQty('${m.id}', this.value)"
+                                    class="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-900 text-right">
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between text-xs">
+                            <span class="font-bold text-slate-700">Output: ${tot.toLocaleString()}</span>
+                            <span class="font-bold text-indigo-600">Open →</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleModuleActive(id) {
+            const m = appState.modules.find(x => x.id === id);
+            if (!m) return;
+            m.active = m.active === false ? true : false;
+            saveState();
+            renderSidebar();
+            renderDashboard();
+            showToast(`${m.name} is now ${m.active ? 'ACTIVE' : 'HIDDEN'}.`, 'info');
+        }
+
+        function showAllModules() {
+            appState.modules.forEach(m => m.active = true);
+            saveState();
+            renderSidebar();
+            renderDashboard();
+            showToast('All modules are now active.', 'success');
+        }
+
+        function openEditModuleModal(id) {
+            const m = appState.modules.find(x => x.id === id);
+            if (!m) return;
+            document.getElementById('em-id').value = m.id;
+            document.getElementById('em-name').value = m.name;
+            document.getElementById('em-metric').value = m.metric || 'Units';
+            document.getElementById('em-target').value = Number(m.defaultTarget) || 1000;
+            openModal('edit-module-modal');
+        }
+
+        function saveEditedModule() {
+            const id = document.getElementById('em-id').value;
+            const m = appState.modules.find(x => x.id === id);
+            if (!m) return;
+            m.name = document.getElementById('em-name').value.trim() || m.name;
+            m.metric = document.getElementById('em-metric').value.trim() || 'Units';
+            m.defaultTarget = parseInt(document.getElementById('em-target').value, 10) || 1000;
+            saveState();
+            closeModal('edit-module-modal');
+            renderSidebar();
+            renderDashboard();
+            showToast(`Updated "${m.name}"`, 'success');
+        }
+
+        function updateModuleTargetQty(id, val) {
+            const m = appState.modules.find(x => x.id === id);
+            const parsed = parseInt(val, 10);
+            if (!m || !parsed || parsed <= 0) return;
+            m.defaultTarget = parsed;
+            saveState();
+            showToast(`Updated target for "${m.name}" to ${parsed.toLocaleString()}`, 'success');
+        }
+
+        function createCustomModule() {
+            const name = document.getElementById('cm-name').value.trim();
+            if (!name) return showToast('Enter module name.', 'error');
+            const id = 'mod-' + Date.now();
+            appState.modules.push({
+                id,
+                name,
+                metric: document.getElementById('cm-metric').value.trim() || 'Units',
+                defaultTarget: parseInt(document.getElementById('cm-target').value, 10) || 1000,
+                actionTargets: {},
+                active: true
+            });
+            initEmptyModule(id);
+            saveState();
+            closeModal('custom-module-modal');
+            document.getElementById('cm-name').value = '';
+            navigateTo(id);
+            showToast(`Created "${name}"`, 'success');
+        }
+
+        function deleteModule(id) {
+            if (appState.modules.length <= 1) return showToast('At least one module required.', 'error');
+            appState.modules = appState.modules.filter(m => m.id !== id);
+            delete appState.moduleData[id];
+            saveState();
+            renderSidebar();
+            renderDashboard();
+        }
+
+        function populateMapDropdowns(d) {
+            const hdrs = d.headers || [];
+            ['map-user', 'map-date', 'map-action', 'map-q1', 'map-q2', 'map-target'].forEach(id => {
+                const key = id.replace('map-', '');
+                const sel = document.getElementById(id);
+                const noneOpt = id !== 'map-user' ? `<option value="__NONE__">-- None / Auto --</option>` : '';
+                sel.innerHTML = noneOpt + hdrs.map(h => `<option value="${esc(h)}" ${d.colMap[key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('');
+            });
+            const sheetRow = document.getElementById('mod-sheet-row');
+            if (d.sheetNames && d.sheetNames.length > 1) {
+                sheetRow.classList.remove('hidden');
+                document.getElementById('mod-sheet-select').innerHTML = d.sheetNames.map(s => `<option value="${esc(s)}" ${s === d.activeSheet ? 'selected' : ''}>${esc(s)}</option>`).join('');
+            } else { sheetRow.classList.add('hidden'); }
+        }
+
+        function refreshDateDropdowns(d) {
+            const rows = d.rawRows || [];
+            const badge = document.getElementById('mod-uploaded-dates-badge');
+            const fileDate = extractDateFromFilename(d.fileName);
+            if (rows.length && fileDate && d.uploadedDate !== fileDate) {
+                d.uploadedDate = fileDate;
+            }
+            const set = new Set();
+            const dCol = d.colMap.date;
+            if (rows.length && dCol && dCol !== '__NONE__') {
+                rows.forEach(r => set.add(normDate(r[dCol])));
+            } else if (rows.length) {
+                set.add(d.uploadedDate || getLocalDateIso());
+            }
+            const dates = Array.from(set).sort().reverse();
+            if (!rows.length) {
+                badge.textContent = 'No data uploaded';
+            } else if (d.uploadedDate) {
+                badge.textContent = fmtDate(d.uploadedDate);
+            } else {
+                badge.textContent = dates.length ? dates.map(fmtDate).slice(0, 3).join(', ') + (dates.length > 3 ? ` (+${dates.length - 3})` : '') : 'No data uploaded';
+            }
+            const opts = `<option value="ALL">All Dates (${dates.length})</option>` + dates.map(dt => `<option value="${dt}">${fmtDate(dt)}</option>`).join('');
+            document.getElementById('mod-date-filter').innerHTML = opts;
+            document.getElementById('pivot-date-filter').innerHTML = opts;
+        }
+
+        function syncDateFilter(val) {
+            document.getElementById('mod-date-filter').value = val;
+            document.getElementById('pivot-date-filter').value = val;
+            renderActiveModuleView();
+        }
+
+        function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            e.target.value = '';
+            const wrap = document.getElementById('upload-progress-wrap');
+            const bar = document.getElementById('upload-progress-bar');
+            const pct = document.getElementById('upload-percent-text');
+            const txt = document.getElementById('upload-status-text');
+            wrap.classList.remove('hidden');
+            bar.style.width = '25%'; pct.textContent = '25%'; txt.textContent = `Reading ${file.name}...`;
+
+            const reader = new FileReader();
+            reader.onload = ev => {
+                bar.style.width = '75%'; pct.textContent = '75%'; txt.textContent = 'Parsing Excel rows...';
+                setTimeout(() => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+                        activeWorkbooks[appState.activeView] = wb;
+                        const sheet = wb.SheetNames[0];
+                        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
+                        if (!rows.length) { showToast('Empty sheet uploaded.', 'error'); wrap.classList.add('hidden'); return; }
+                        const uploadDateIso = extractDateFromFilename(file.name) || getLocalDateIso();
+                        ingestRows(appState.activeView, file.name, wb.SheetNames, sheet, rows, uploadDateIso);
+                        bar.style.width = '100%'; pct.textContent = '100%'; txt.textContent = `Done! ${rows.length.toLocaleString()} rows loaded`;
+                        setTimeout(() => wrap.classList.add('hidden'), 1500);
+                        showToast(`Loaded ${rows.length.toLocaleString()} rows from ${file.name}`, 'success');
+                    } catch (err) {
+                        wrap.classList.add('hidden');
+                        showToast('Failed to parse file. Check format.', 'error');
+                    }
+                }, 40);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function switchSheet() {
+            const wb = activeWorkbooks[appState.activeView];
+            const sheet = document.getElementById('mod-sheet-select').value;
+            if (!wb || !wb.Sheets[sheet]) return;
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
+            const cur = appState.moduleData[appState.activeView];
+            ingestRows(appState.activeView, cur.fileName, wb.SheetNames, sheet, rows, cur.uploadedDate);
+        }
+
+        function detectCol(hdrs, kws) {
+            for (const k of kws) { const m = hdrs.find(h => h.toLowerCase().includes(k)); if (m) return m; }
+            return null;
+        }
+
+        function ingestRows(modId, fileName, sheetNames, activeSheet, rows, uploadedDate) {
+            const hdrs = Object.keys(rows[0] || {});
+            const prev = appState.moduleData[modId] || {};
+            const colMap = {
+                user: detectCol(hdrs, ['actor', 'user', 'employee', 'name', 'operator']) || hdrs[0],
+                date: detectCol(hdrs, ['timestamp', 'date', 'day', 'created']) || '__NONE__',
+                action: detectCol(hdrs, ['action', 'activity', 'stage', 'process', 'task']) || '__NONE__',
+                q1: detectCol(hdrs, ['before quantity', 'total no of items', 'total', 'qty', 'quantity', 'picked', 'count', 'units']) || hdrs[0],
+                q2: detectCol(hdrs, ['after quantity', 'cc_quantity', 'packing', 'packed']) || '__NONE__',
+                target: detectCol(hdrs, ['target', 'goal', 'delta', 'variance']) || '__NONE__'
+            };
+            const finalUploadedDate = uploadedDate || extractDateFromFilename(fileName) || prev.uploadedDate || getLocalDateIso();
+            appState.moduleData[modId] = { fileName, uploadedDate: finalUploadedDate, sheetNames, activeSheet, headers: hdrs, rawRows: rows, colMap, userMappings: prev.userMappings || {} };
+            saveState();
+            const mod = appState.modules.find(m => m.id === modId);
+            if (mod) setupModuleWorkspace(mod);
+        }
+
+        function applyMapping() {
+            const d = appState.moduleData[appState.activeView];
+            d.colMap = {
+                user: document.getElementById('map-user').value,
+                date: document.getElementById('map-date').value,
+                action: document.getElementById('map-action').value,
+                q1: document.getElementById('map-q1').value,
+                q2: document.getElementById('map-q2').value,
+                target: document.getElementById('map-target').value
+            };
+            saveState();
+            refreshDateDropdowns(d);
+            renderActiveModuleView();
+        }
+
+        function clearCurrentModuleData() {
+            const d = appState.moduleData[appState.activeView];
+            const mapKeep = d.userMappings || {};
+            initEmptyModule(appState.activeView);
+            appState.moduleData[appState.activeView].userMappings = mapKeep;
+            saveState();
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            if (mod) setupModuleWorkspace(mod);
+            showToast('Module data cleared.', 'info');
+        }
+
+        function downloadTemplate() {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ Date: new Date().toISOString().split('T')[0], Actor: 'DIPANSHU', Action: 'picked', Qty: 500 }]), 'Template');
+            safeExportWorkbook(wb, 'OpsPulse_Template.xlsx');
+        }
+
+        function renderUserMappingGrid(modId) {
+            const d = appState.moduleData[modId];
+            const keys = Object.keys(d.userMappings || {});
+            const grid = document.getElementById('user-mapping-grid');
+            if (!keys.length) {
+                grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-500 py-3">No actors added yet. When empty, all actors in uploaded file are shown automatically.</div>`;
+                return;
+            }
+            grid.innerHTML = keys.map(k => {
+                const info = d.userMappings[k];
+                return `
+                    <div class="flex items-center justify-between gap-1 p-2 rounded-xl border ${info.mapped ? 'bg-white border-indigo-300' : 'bg-slate-100 border-slate-200 opacity-70'} text-xs">
+                        <label class="flex items-center gap-1.5 truncate cursor-pointer"><input type="checkbox" ${info.mapped ? 'checked' : ''} onchange="toggleUser('${escAttr(k)}')"><b>${esc(info.alias || k)}</b></label>
+                        <button onclick="removeUser('${escAttr(k)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addUserMapping() {
+            const raw = document.getElementById('add-raw-user').value.trim();
+            const alias = document.getElementById('add-alias-user').value.trim() || raw;
+            if (!raw) return;
+            appState.moduleData[appState.activeView].userMappings[raw] = { mapped: true, alias };
+            document.getElementById('add-raw-user').value = '';
+            document.getElementById('add-alias-user').value = '';
+            saveState();
+            renderUserMappingGrid(appState.activeView);
+            renderActiveModuleView();
+        }
+
+        function toggleUser(k) {
+            const u = appState.moduleData[appState.activeView].userMappings[k];
+            if (u) u.mapped = !u.mapped;
+            saveState();
+            renderUserMappingGrid(appState.activeView);
+            renderActiveModuleView();
+        }
+
+        function removeUser(k) {
+            delete appState.moduleData[appState.activeView].userMappings[k];
+            saveState();
+            renderUserMappingGrid(appState.activeView);
+            renderActiveModuleView();
+        }
+
+        function setAllUsersMapped(flag) {
+            const map = appState.moduleData[appState.activeView].userMappings || {};
+            Object.keys(map).forEach(k => map[k].mapped = flag);
+            saveState();
+            renderUserMappingGrid(appState.activeView);
+            renderActiveModuleView();
+        }
+
+        function renderActionTargetsTable() {
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            if (!mod) return;
+            if (!mod.actionTargets) mod.actionTargets = {};
+            const deptFilter = document.getElementById('dept-target-filter').value;
+            const list = deptFilter === 'ALL' ? DEFAULT_DEPT_ACTIONS : DEFAULT_DEPT_ACTIONS.filter(x => x.dept === deptFilter);
+            document.getElementById('dept-action-targets-body').innerHTML = list.map(item => {
+                const key = item.action.toUpperCase();
+                const val = mod.actionTargets[key] !== undefined ? mod.actionTargets[key] : item.target;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-1.5 px-4 border-r border-slate-200 font-semibold">${esc(item.dept)}</td>
+                        <td class="py-1.5 px-4 border-r border-slate-200">${esc(item.action)}</td>
+                        <td class="py-1.5 px-4 text-right"><input type="number" min="1" data-act="${escAttr(key)}" value="${val}" class="act-target-inp w-24 rounded border border-slate-300 px-2 py-0.5 text-right font-bold"></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function saveAllActionTargets() {
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            if (!mod) return;
+            if (!mod.actionTargets) mod.actionTargets = {};
+            document.querySelectorAll('.act-target-inp').forEach(inp => {
+                const v = parseInt(inp.value, 10);
+                if (v > 0) mod.actionTargets[inp.dataset.act] = v;
+            });
+            saveState();
+            renderActiveModuleView();
+            showToast('Action targets saved!', 'success');
+        }
+
+        function setupModuleWorkspace(mod) {
+            const d = appState.moduleData[mod.id];
+            document.getElementById('mod-active-filename').textContent = d.fileName || 'No file uploaded';
+            document.getElementById('rtv-banner-title').textContent = mod.name;
+            document.getElementById('cc-banner-title').textContent = mod.name;
+            const deptInp = document.getElementById('mod-inline-dept-target');
+            if (deptInp) deptInp.value = Number(mod.defaultTarget) || 1000;
+            const isCC = isCCModule(mod);
+            document.getElementById('rtv-pivot-wrap').classList.toggle('hidden', isCC);
+            document.getElementById('cc-pivot-wrap').classList.toggle('hidden', !isCC);
+            document.getElementById('cc-exec-section').classList.toggle('hidden', !isCC);
+            populateMapDropdowns(d);
+            refreshDateDropdowns(d);
+            renderUserMappingGrid(mod.id);
+            renderActionTargetsTable();
+            renderActiveModuleView();
+        }
+
+        function getFilteredRows(modId, dateFilter = 'ALL') {
+            const mod = appState.modules.find(m => m.id === modId);
+            const d = appState.moduleData[modId];
+            if (!mod || !d || !d.rawRows || !d.rawRows.length) return [];
+            const cm = d.colMap;
+            const fallbackDate = d.uploadedDate || getLocalDateIso();
+            const hasMapped = Object.values(d.userMappings || {}).some(v => v.mapped);
+            const isCC = isCCModule(mod);
+            const out = [];
+
+            for (const r of d.rawRows) {
+                const rawActor = String(r[cm.user] ?? '').trim();
+                if (!rawActor) continue;
+                let displayActor = rawActor.toUpperCase();
+                if (hasMapped) {
+                    const entry = Object.entries(d.userMappings).find(([k, v]) => v.mapped && (k.toUpperCase() === rawActor.toUpperCase() || (v.alias || '').toUpperCase() === rawActor.toUpperCase()));
+                    if (!entry) continue;
+                    displayActor = (entry[1].alias || entry[0]).toUpperCase();
+                }
+                const dt = (cm.date && cm.date !== '__NONE__') ? normDate(r[cm.date]) : fallbackDate;
+                if (dateFilter !== 'ALL' && dt !== dateFilter) continue;
+
+                if (isCC) {
+                    const bQty = (cm.q1 && cm.q1 !== '__NONE__') ? (parseFloat(r[cm.q1]) || 0) : 0;
+                    const aQty = (cm.q2 && cm.q2 !== '__NONE__') ? (parseFloat(r[cm.q2]) || 0) : 0;
+                    out.push({ actor: displayActor, date: dt, bQty, aQty, delta: aQty - bQty, qty: 1, action: 'CYCLE COUNT', target: 1 });
+                } else {
+                    const actionRaw = (cm.action && cm.action !== '__NONE__') ? String(r[cm.action] ?? '').trim().toUpperCase() : '';
+                    const q1 = (cm.q1 && cm.q1 !== '__NONE__') ? (parseFloat(r[cm.q1]) || 0) : 0;
+                    const q2 = (cm.q2 && cm.q2 !== '__NONE__') ? (parseFloat(r[cm.q2]) || 0) : 0;
+                    if (actionRaw) {
+                        const qty = q1 || q2 || 1;
+                        const tgt = mod.actionTargets?.[actionRaw] || mod.defaultTarget || 1000;
+                        out.push({ actor: displayActor, date: dt, action: actionRaw, qty, target: tgt });
+                    } else {
+                        if (q1 > 0) out.push({ actor: displayActor, date: dt, action: 'PICKED', qty: q1, target: mod.actionTargets?.PICKED || mod.defaultTarget || 1000 });
+                        if (q2 > 0) out.push({ actor: displayActor, date: dt, action: 'PACKING', qty: q2, target: mod.actionTargets?.PACKING || mod.defaultTarget || 1000 });
+                    }
+                }
+            }
+            return out;
+        }
+
+        function resetPivotFilters() {
+            document.getElementById('pivot-search-actor').value = '';
+            document.getElementById('pivot-filter-action').value = 'ALL';
+            document.getElementById('pivot-sort-by').value = 'total-desc';
+            syncDateFilter('ALL');
+        }
+
+        function renderActiveModuleView() {
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            if (!mod) return;
+            const dateFilter = document.getElementById('mod-date-filter').value || 'ALL';
+            const searchActor = (document.getElementById('pivot-search-actor').value || '').trim().toUpperCase();
+            const filterAction = document.getElementById('pivot-filter-action').value || 'ALL';
+            const sortBy = document.getElementById('pivot-sort-by').value || 'total-desc';
+            const rows = getFilteredRows(mod.id, dateFilter);
+
+            if (isCCModule(mod)) {
+                renderCycleCountView(mod, rows, dateFilter, searchActor, sortBy);
+                return;
+            }
+
+            const actionSet = new Set();
+            rows.forEach(r => actionSet.add(r.action));
+            const allActions = Array.from(actionSet).sort();
+            const actSel = document.getElementById('pivot-filter-action');
+            actSel.innerHTML = `<option value="ALL">All Actions</option>` + allActions.map(a => `<option value="${esc(a)}" ${a === filterAction ? 'selected' : ''}>${esc(a)}</option>`).join('');
+            const cols = filterAction !== 'ALL' && allActions.includes(filterAction) ? [filterAction] : allActions;
+
+            const actorMap = new Map();
+            let grandTarget = 0;
+            rows.forEach(r => {
+                if (searchActor && !r.actor.includes(searchActor)) return;
+                if (filterAction !== 'ALL' && r.action !== filterAction) return;
+                if (!actorMap.has(r.actor)) actorMap.set(r.actor, { actor: r.actor, actions: {}, total: 0 });
+                const item = actorMap.get(r.actor);
+                item.actions[r.action] = (item.actions[r.action] || 0) + r.qty;
+                item.total += r.qty;
+                grandTarget += r.target;
+            });
+
+            let list = Array.from(actorMap.values());
+            if (sortBy === 'total-desc') list.sort((a, b) => b.total - a.total);
+            else if (sortBy === 'total-asc') list.sort((a, b) => a.total - b.total);
+            else if (sortBy === 'actor-asc') list.sort((a, b) => a.actor.localeCompare(b.actor));
+            else if (sortBy === 'actor-desc') list.sort((a, b) => b.actor.localeCompare(a.actor));
+
+            const colTotals = cols.map(c => list.reduce((s, x) => s + (x.actions[c] || 0), 0));
+            const grandTotal = list.reduce((s, x) => s + x.total, 0);
+
+            document.getElementById('kpi-actors').textContent = list.length;
+            document.getElementById('kpi-total').textContent = grandTotal.toLocaleString();
+            document.getElementById('kpi-pct').textContent = grandTarget > 0 ? ((grandTotal / grandTarget) * 100).toFixed(1) + '%' : '0%';
+            const topByTotal = list.slice().sort((a, b) => b.total - a.total)[0];
+            document.getElementById('kpi-top').textContent = topByTotal ? `${topByTotal.actor} (${topByTotal.total.toLocaleString()})` : '-';
+
+            const meta = `Selected actor totals | No. of users: ${list.length} | Date: ${dateFilter === 'ALL' ? 'All Dates' : fmtDate(dateFilter)}`;
+            document.getElementById('rtv-banner-meta').textContent = meta;
+
+            const headers = ['ACTOR', ...cols, 'GRAND TOTAL'];
+            document.getElementById('rtv-pivot-head').innerHTML = `<tr>${headers.map(h => `<th class="py-1.5 px-4 text-center">${esc(h)}</th>`).join('')}</tr>`;
+            document.getElementById('rtv-pivot-body').innerHTML = list.length ? list.map(u => `
+                <tr><td class="py-1.5 px-4 text-center font-semibold">${esc(u.actor)}</td>${cols.map(c => `<td class="py-1.5 px-4 text-center">${(u.actions[c] || 0).toLocaleString()}</td>`).join('')}<td class="py-1.5 px-4 text-center font-bold">${u.total.toLocaleString()}</td></tr>
+            `).join('') : `<tr><td colspan="${headers.length}" class="py-4 px-6 text-center text-slate-400">No data uploaded or matching filters.</td></tr>`;
+            document.getElementById('rtv-pivot-foot').innerHTML = `<tr><td class="py-1.5 px-4 text-center">Grand Total</td>${colTotals.map(v => `<td class="py-1.5 px-4 text-center">${v.toLocaleString()}</td>`).join('')}<td class="py-1.5 px-4 text-center">${grandTotal.toLocaleString()}</td></tr>`;
+
+            lastPivotSnapshot = { title: mod.name, meta, headers, rows: list.map(u => [u.actor, ...cols.map(c => (u.actions[c] || 0).toLocaleString()), u.total.toLocaleString()]), totals: ['Grand Total', ...colTotals.map(v => v.toLocaleString()), grandTotal.toLocaleString()], isCC: false };
+        }
+
+        function renderCycleCountView(mod, rows, dateFilter, searchActor, sortBy) {
+            const actorMap = new Map();
+            rows.forEach(r => {
+                if (searchActor && !r.actor.includes(searchActor)) return;
+                if (!actorMap.has(r.actor)) actorMap.set(r.actor, { actor: r.actor, b: 0, a: 0, cnt: 0, delta: 0 });
+                const it = actorMap.get(r.actor);
+                it.b += r.bQty; it.a += r.aQty; it.cnt += 1; it.delta += r.delta;
+            });
+            let list = Array.from(actorMap.values());
+            if (sortBy === 'actor-asc') list.sort((a, b) => a.actor.localeCompare(b.actor));
+            else if (sortBy === 'actor-desc') list.sort((a, b) => b.actor.localeCompare(a.actor));
+            else list.sort((a, b) => b.cnt - a.cnt);
+
+            const tb = list.reduce((s, x) => s + x.b, 0), ta = list.reduce((s, x) => s + x.a, 0), tc = list.reduce((s, x) => s + x.cnt, 0), td = list.reduce((s, x) => s + x.delta, 0);
+            document.getElementById('kpi-actors').textContent = list.length;
+            document.getElementById('kpi-total').textContent = tc.toLocaleString();
+            document.getElementById('kpi-pct').textContent = tb > 0 ? ((ta / tb) * 100).toFixed(2) + '%' : '100%';
+            const topCC = list.slice().sort((a, b) => b.a - a.a)[0];
+            document.getElementById('kpi-top').textContent = topCC ? `${topCC.actor} (${topCC.a.toLocaleString()})` : '-';
+
+            const meta = `Data Date: ${dateFilter === 'ALL' ? 'All Dates' : fmtDate(dateFilter)} | Records: ${tc.toLocaleString()}`;
+            document.getElementById('cc-banner-meta').textContent = meta;
+            document.getElementById('cc-pivot-body').innerHTML = list.map(u => `<tr><td class="py-1.5 px-3 text-center">${esc(u.actor)}</td><td class="py-1.5 px-3 text-center">${u.b.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${u.a.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${u.cnt.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${u.delta.toLocaleString()}</td></tr>`).join('');
+            document.getElementById('cc-pivot-foot').innerHTML = `<tr><td class="py-1.5 px-3 text-center">Grand Total</td><td class="py-1.5 px-3 text-center">${tb.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${ta.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${tc.toLocaleString()}</td><td class="py-1.5 px-3 text-center">${td.toLocaleString()}</td></tr>`;
+
+            // Overall, Date-Wise, Quarterly
+            const totVarBin = rows.filter(r => r.delta !== 0).length;
+            const totVarQty = rows.reduce((s, r) => s + r.delta, 0);
+            const accBin = rows.length ? (((rows.length - totVarBin) / rows.length) * 100).toFixed(2) : '100.00';
+            const accQty = tb > 0 ? ((ta / tb) * 100).toFixed(2) : '100.00';
+            document.getElementById('cc-exec-overall-body').innerHTML = rows.length ? `<tr class="cc-exec-total-row text-center"><td class="py-2 px-2">TOTAL</td><td>${rows.length.toLocaleString()}</td><td>${tb.toLocaleString()}</td><td>${ta.toLocaleString()}</td><td>${totVarBin.toLocaleString()}</td><td>${totVarQty.toLocaleString()}</td><td>${accBin}%</td><td>${accQty}%</td><td>${totVarBin || totVarQty ? 'Review variance' : 'No variance'}</td></tr>` : '';
+
+            // Date-Wise Summary
+            const dateMap = new Map();
+            rows.forEach(r => {
+                if (!dateMap.has(r.date)) dateMap.set(r.date, { date: r.date, bins: 0, b: 0, a: 0, varBin: 0, varQty: 0 });
+                const d = dateMap.get(r.date);
+                d.bins += 1; d.b += r.bQty; d.a += r.aQty;
+                if (r.delta !== 0) d.varBin += 1;
+                d.varQty += r.delta;
+            });
+            const dateList = Array.from(dateMap.values()).sort((x, y) => x.date.localeCompare(y.date));
+            document.getElementById('cc-exec-datewise-body').innerHTML = dateList.length ? dateList.map(d => {
+                const dAccBin = d.bins ? (((d.bins - d.varBin) / d.bins) * 100).toFixed(2) : '100.00';
+                const dAccQty = d.b > 0 ? ((d.a / d.b) * 100).toFixed(2) : '100.00';
+                return `<tr class="text-center hover:bg-slate-50"><td class="py-1.5 px-2 font-semibold">${fmtDate(d.date)}</td><td>${d.bins.toLocaleString()}</td><td>${d.b.toLocaleString()}</td><td>${d.a.toLocaleString()}</td><td class="${d.varBin ? 'text-rose-600 font-bold' : ''}">${d.varBin.toLocaleString()}</td><td class="${d.varQty ? 'text-rose-600 font-bold' : ''}">${d.varQty.toLocaleString()}</td><td>${dAccBin}%</td><td>${dAccQty}%</td><td>${d.varBin || d.varQty ? 'Review variance' : 'No variance'}</td></tr>`;
+            }).join('') : `<tr><td colspan="9" class="py-3 text-center text-slate-400">No date-wise records available.</td></tr>`;
+
+            // Quarterly Summary — Calendar Quarters
+            const qMap = new Map();
+            rows.forEach(r => {
+                const yr = String(r.date).slice(0, 4);
+                const mo = parseInt(String(r.date).slice(5, 7), 10) || 1;
+                const qNum = Math.ceil(mo / 3);
+                const qKey = `${yr}-Q${qNum}`;
+                if (!qMap.has(qKey)) qMap.set(qKey, { key: qKey, label: `Q${qNum} ${yr}`, bins: 0, b: 0, a: 0, varBin: 0, varQty: 0 });
+                const q = qMap.get(qKey);
+                q.bins += 1; q.b += r.bQty; q.a += r.aQty;
+                if (r.delta !== 0) q.varBin += 1;
+                q.varQty += r.delta;
+            });
+            const qList = Array.from(qMap.values()).sort((x, y) => x.key.localeCompare(y.key));
+            document.getElementById('cc-exec-quarterly-body').innerHTML = qList.length ? qList.map(q => {
+                const qAccBin = q.bins ? (((q.bins - q.varBin) / q.bins) * 100).toFixed(2) : '100.00';
+                const qAccQty = q.b > 0 ? ((q.a / q.b) * 100).toFixed(2) : '100.00';
+                return `<tr class="text-center hover:bg-slate-50"><td class="py-1.5 px-2 font-bold">${q.label}</td><td>${q.bins.toLocaleString()}</td><td>${q.b.toLocaleString()}</td><td>${q.a.toLocaleString()}</td><td class="${q.varBin ? 'text-rose-600 font-bold' : ''}">${q.varBin.toLocaleString()}</td><td class="${q.varQty ? 'text-rose-600 font-bold' : ''}">${q.varQty.toLocaleString()}</td><td>${qAccBin}%</td><td>${qAccQty}%</td><td>${q.varBin || q.varQty ? 'Review variance' : 'No variance'}</td></tr>`;
+            }).join('') : `<tr><td colspan="9" class="py-3 text-center text-slate-400">No quarterly records available.</td></tr>`;
+
+            lastPivotSnapshot = { title: mod.name, meta, headers: ['Actor', 'Bin Quantity(B)', 'CC_Quantity(A)', 'Count of Bin ID', 'Delta'], rows: list.map(u => [u.actor, u.b.toLocaleString(), u.a.toLocaleString(), u.cnt.toLocaleString(), u.delta.toLocaleString()]), totals: ['Grand Total', tb.toLocaleString(), ta.toLocaleString(), tc.toLocaleString(), td.toLocaleString()], isCC: true };
+        }
+
+        function copySummaryTable() {
+            const s = lastPivotSnapshot;
+            if (!s.rows.length) return showToast('No rows to copy.', 'error');
+            const text = `${s.title}\n${s.meta}\n${s.headers.join('\t')}\n${s.rows.map(r => r.join('\t')).join('\n')}\n${s.totals.join('\t')}`;
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            showToast('Summary table copied!', 'success');
+        }
+
+        function copyPivotAsImage() {
+            const s = lastPivotSnapshot;
+            if (!s.rows.length) return showToast('No rows to copy as PNG.', 'error');
+            const scale = 2, padX = 18, rowH = 28, titleH = 38, metaH = 28;
+            const tempCtx = document.createElement('canvas').getContext('2d');
+            tempCtx.font = 'bold 13px Arial';
+            const colWidths = s.headers.map((h, i) => {
+                let max = tempCtx.measureText(h).width;
+                s.rows.forEach(r => { max = Math.max(max, tempCtx.measureText(String(r[i])).width); });
+                max = Math.max(max, tempCtx.measureText(String(s.totals[i])).width);
+                return Math.ceil(max + padX * 2);
+            });
+            const width = colWidths.reduce((a, b) => a + b, 0);
+            const height = titleH + metaH + (s.rows.length + 2) * rowH;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width * scale; canvas.height = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = s.isCC ? '#D9D9D9' : '#16324F'; ctx.fillRect(0, 0, width, titleH);
+            ctx.fillStyle = s.isCC ? '#000000' : '#FFFFFF'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(s.title, width / 2, titleH / 2);
+
+            ctx.fillStyle = s.isCC ? '#FCE4D6' : '#FFFFFF'; ctx.fillRect(0, titleH, width, metaH);
+            ctx.fillStyle = s.isCC ? '#595959' : '#FF0000'; ctx.font = 'italic bold 11px Arial';
+            ctx.fillText(s.meta, width / 2, titleH + metaH / 2);
+
+            let y = titleH + metaH;
+            const drawRow = (vals, bg, fg, bold) => {
+                let x = 0;
+                ctx.fillStyle = bg; ctx.fillRect(0, y, width, rowH);
+                ctx.font = `${bold ? 'bold' : 'normal'} 12px Arial`;
+                vals.forEach((v, i) => {
+                    ctx.fillStyle = fg; ctx.fillText(String(v), x + colWidths[i] / 2, y + rowH / 2);
+                    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.75; ctx.strokeRect(x, y, colWidths[i], rowH);
+                    x += colWidths[i];
+                });
+                y += rowH;
+            };
+            drawRow(s.headers, s.isCC ? '#FFF2CC' : '#FFFF00', s.isCC ? '#000000' : '#FF0000', true);
+            s.rows.forEach(r => drawRow(r, '#FFFFFF', '#0f172a', false));
+            drawRow(s.totals, s.isCC ? '#D9EAD3' : '#FFFF00', '#000000', true);
+
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+
+            canvas.toBlob(async blob => {
+                try {
+                    if (navigator.clipboard && window.ClipboardItem) {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        showToast('PNG image copied to clipboard!', 'success');
+                        return;
+                    }
+                } catch (e) {}
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `${s.title.replace(/\s+/g, '_')}.png`; a.click();
+                URL.revokeObjectURL(url);
+                showToast('PNG image downloaded!', 'success');
+            }, 'image/png');
+        }
+
+        function saveDailySnapshot() {
+            const mod = appState.modules.find(m => m.id === appState.activeView);
+            const rows = getFilteredRows(mod.id, document.getElementById('mod-date-filter').value);
+            if (!rows.length) return showToast('No data to save.', 'error');
+            const grp = new Map();
+            rows.forEach(r => {
+                const k = `${mod.id}__${r.date}__${r.actor}`;
+                if (!grp.has(k)) grp.set(k, { id: k, moduleId: mod.id, moduleName: mod.name, date: r.date, actor: r.actor, total: 0 });
+                grp.get(k).total += r.qty;
+            });
+            grp.forEach(v => {
+                const idx = appState.dailyArchive.findIndex(x => x.id === v.id);
+                if (idx >= 0) appState.dailyArchive[idx] = v; else appState.dailyArchive.push(v);
+            });
+            saveState();
+            showToast(`Saved ${grp.size} snapshots!`, 'success');
+        }
+
+        function renderArchive() {
+            document.getElementById('archive-body').innerHTML = appState.dailyArchive.map(r => `
+                <tr class="hover:bg-slate-50"><td class="py-2 px-3">${fmtDate(r.date)}</td><td class="py-2 px-3">${esc(r.moduleName)}</td><td class="py-2 px-3 font-bold">${esc(r.actor)}</td><td class="py-2 px-3 text-right font-bold">${r.total.toLocaleString()}</td><td class="py-2 px-3 text-right"><button onclick="deleteSnap('${escAttr(r.id)}')" class="text-rose-600 font-bold">Delete</button></td></tr>
+            `).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-400">No saved snapshots yet.</td></tr>';
+        }
+
+        function deleteSnap(id) {
+            appState.dailyArchive = appState.dailyArchive.filter(r => r.id !== id);
+            saveState(); renderArchive();
+        }
+
+        function renderHighlightsView() {
+            const sel = document.getElementById('highlights-module-filter');
+            if (!sel) return;
+            const currentVal = sel.value || 'ALL';
+            const activeMods = appState.modules.filter(m => m.active !== false);
+            sel.innerHTML = `<option value="ALL">All Active Modules</option>` +
+                activeMods.map(m => `<option value="${esc(m.id)}" ${m.id === currentVal ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+
+            const targetMods = currentVal !== 'ALL' && activeMods.some(m => m.id === currentVal)
+                ? activeMods.filter(m => m.id === currentVal)
+                : activeMods;
+
+            // 1. One Top Performer per Model
+            const topPerModel = [];
+            const actorMap = new Map();
+
+            targetMods.forEach(mod => {
+                const rows = getFilteredRows(mod.id, 'ALL');
+                const isCC = isCCModule(mod);
+                const modActorTotals = new Map();
+
+                rows.forEach(r => {
+                    const val = isCC ? r.aQty : r.qty;
+                    modActorTotals.set(r.actor, (modActorTotals.get(r.actor) || 0) + val);
+
+                    if (!actorMap.has(r.actor)) {
+                        actorMap.set(r.actor, { actor: r.actor, total: 0, modules: new Set(), actions: new Set() });
+                    }
+                    const it = actorMap.get(r.actor);
+                    it.total += val;
+                    it.modules.add(mod.name);
+                    it.actions.add(r.action || (isCC ? 'CYCLE COUNT' : 'WORK'));
+                });
+
+                const ranked = Array.from(modActorTotals.entries()).sort((a, b) => b[1] - a[1]);
+                if (ranked.length) {
+                    topPerModel.push({ moduleName: mod.name, actor: ranked[0][0], total: ranked[0][1] });
+                }
+            });
+
+            document.getElementById('highlights-top-count').textContent = `${topPerModel.length} Model${topPerModel.length === 1 ? '' : 's'}`;
+            document.getElementById('highlights-top-body').innerHTML = topPerModel.length ? topPerModel.map(t => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2 px-3 font-semibold text-slate-700">${esc(t.moduleName)}</td>
+                    <td class="py-2 px-3 font-extrabold text-slate-900">🏆 ${esc(t.actor)}</td>
+                    <td class="py-2 px-3 text-right font-extrabold text-indigo-600">${t.total.toLocaleString()}</td>
+                </tr>
+            `).join('') : `<tr><td colspan="3" class="py-6 text-center text-slate-400">No data uploaded yet.</td></tr>`;
+
+            lastHighlightsTopSnapshot = {
+                title: '🏆 Top Performer of the Day',
+                meta: `Models: ${topPerModel.length} | Date: ${fmtDate(getLocalDateIso())}`,
+                headers: ['DEPARTMENT', 'TOP PERFORMER', 'OUTPUT'],
+                rows: topPerModel.map(t => [t.moduleName, t.actor, t.total.toLocaleString()])
+            };
+
+            // 2. Multi-Working Actors (multiple actions OR multiple modules)
+            const allActors = Array.from(actorMap.values()).sort((a, b) => b.total - a.total);
+            const multiActors = allActors.filter(a => a.actions.size > 1 || a.modules.size > 1);
+            document.getElementById('highlights-multi-count').textContent = `${multiActors.length} Actors`;
+            document.getElementById('highlights-multi-body').innerHTML = multiActors.length ? multiActors.map(a => {
+                const modNames = Array.from(a.modules).join(', ');
+                const tags = Array.from(a.actions).map(act => `<span class="inline-block px-1.5 py-0.5 mr-1 mb-1 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${esc(act)}</span>`).join('');
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-3 font-bold text-slate-900">${esc(a.actor)}</td>
+                        <td class="py-2 px-3 text-slate-500">${esc(modNames)}</td>
+                        <td class="py-2 px-3">${tags}</td>
+                        <td class="py-2 px-3 text-right font-extrabold text-emerald-600">${a.total.toLocaleString()}</td>
+                    </tr>
+                `;
+            }).join('') : `<tr><td colspan="4" class="py-6 text-center text-slate-400">No multi-working actors found for the selected filter.</td></tr>`;
+
+            lastHighlightsMultiSnapshot = {
+                title: '🔄 Multi-Working Actors',
+                meta: `Actors: ${multiActors.length} | Date: ${fmtDate(getLocalDateIso())}`,
+                headers: ['ACTOR', 'MODULE(S)', 'ACTIONS / STAGES', 'TOTAL'],
+                rows: multiActors.map(a => [a.actor, Array.from(a.modules).join(', '), Array.from(a.actions).join(', '), a.total.toLocaleString()])
+            };
+        }
+
+        function copyHighlightsAsImage(kind) {
+            const s = kind === 'top' ? lastHighlightsTopSnapshot : lastHighlightsMultiSnapshot;
+            if (!s.rows.length) return showToast('No data to copy as PNG.', 'error');
+            const scale = 2, padX = 16, rowH = 28, titleH = 38, metaH = 26;
+            const tempCtx = document.createElement('canvas').getContext('2d');
+            tempCtx.font = 'bold 12px Arial';
+            const colWidths = s.headers.map((h, i) => {
+                let max = tempCtx.measureText(h).width;
+                s.rows.forEach(r => { max = Math.max(max, tempCtx.measureText(String(r[i])).width); });
+                return Math.ceil(max + padX * 2);
+            });
+            const width = colWidths.reduce((a, b) => a + b, 0);
+            const height = titleH + metaH + (s.rows.length + 1) * rowH;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width * scale; canvas.height = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = '#16324F'; ctx.fillRect(0, 0, width, titleH);
+            ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(s.title, width / 2, titleH / 2);
+
+            ctx.fillStyle = '#F1F5F9'; ctx.fillRect(0, titleH, width, metaH);
+            ctx.fillStyle = '#334155'; ctx.font = 'bold 11px Arial';
+            ctx.fillText(s.meta, width / 2, titleH + metaH / 2);
+
+            let y = titleH + metaH;
+            const drawRow = (vals, bg, fg, bold) => {
+                let x = 0;
+                ctx.fillStyle = bg; ctx.fillRect(0, y, width, rowH);
+                ctx.font = `${bold ? 'bold' : 'normal'} 12px Arial`;
+                vals.forEach((v, i) => {
+                    ctx.fillStyle = fg; ctx.fillText(String(v), x + colWidths[i] / 2, y + rowH / 2);
+                    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.75; ctx.strokeRect(x, y, colWidths[i], rowH);
+                    x += colWidths[i];
+                });
+                y += rowH;
+            };
+            drawRow(s.headers, kind === 'top' ? '#FEF3C7' : '#E0E7FF', '#0f172a', true);
+            s.rows.forEach(r => drawRow(r, '#FFFFFF', '#0f172a', false));
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+
+            canvas.toBlob(async blob => {
+                try {
+                    if (navigator.clipboard && window.ClipboardItem) {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        showToast('PNG image copied to clipboard!', 'success');
+                        return;
+                    }
+                } catch (e) {}
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `${kind === 'top' ? 'Top_Performer' : 'Multi_Working'}.png`; a.click();
+                URL.revokeObjectURL(url);
+                showToast('PNG image downloaded!', 'success');
+            }, 'image/png');
+        }
+
+        function exportArchiveExcel() {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.dailyArchive), 'Archive');
+            safeExportWorkbook(wb, 'OpsPulse_Archive.xlsx');
+        }
+
+        function extractDateFromFilename(name) {
+            if (!name) return '';
+            const m = String(name).match(/(\d{4}-\d{2}-\d{2})/);
+            return m ? m[1] : '';
+        }
+
+        function getLocalDateIso() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function normDate(v) {
+            if (!v) return new Date().toISOString().split('T')[0];
+            if (v instanceof Date && !isNaN(v)) return v.toISOString().split('T')[0];
+            const s = String(v).trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+            const p = new Date(s);
+            return !isNaN(p) ? p.toISOString().split('T')[0] : s;
+        }
+
+        function fmtDate(iso) {
+            if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso;
+            const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const [y, mo, d] = iso.slice(0, 10).split('-');
+            return `${d}-${m[parseInt(mo, 10) - 1] || mo}-${y}`;
+        }
+
+        function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+        function escAttr(s) { return String(s).replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `${type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-emerald-600'} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold`;
+            t.textContent = msg; c.appendChild(t);
+            setTimeout(() => t.remove(), 2800);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('header-today-date').textContent = fmtDate(new Date().toISOString().split('T')[0]);
+            loadState();
+            const saved = sessionStorage.getItem(AUTH_SESSION_KEY);
+            if (saved) { currentAuthSession = JSON.parse(saved); unlockApp(); }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
